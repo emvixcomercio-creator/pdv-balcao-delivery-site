@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d1b16">
+<meta name="robots" content="noindex">
+<title>Clube de carimbos</title>
+<!-- 30/11 CLUBE DE CARIMBOS DO iFOOD (Edson: "algo para amarrar o cliente a gente mesmo", sem tirar do iFood; prévia
+     docs/previa-clube-carimbo.html): a nota do iFood sai com um QR do pedido (?t=<token>). O cliente escaneia, o celular
+     guarda o cartão (número aleatório, só neste celular) e o pedido vira 1 carimbo. 5º e 10º = presente surpresa, que a
+     loja põe na sacola do pedido seguinte. O prêmio não aparece aqui (Edson: "melhor não falar o prêmio"). -->
+<style>
+  :root { --am: #f2c230; --esc: #1d1b16; --cinza: #6b6452; --verde: #1f7a3a; --verm: #b42318; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; background: #f6f4ef; color: var(--esc); }
+  header { background: var(--esc); color: #fff; padding: 16px; text-align: center; }
+  header b { font-size: 20px; } header small { color: #c9c2ad; display: block; font-size: 13px; }
+  main { padding: 18px 16px 40px; max-width: 420px; margin: 0 auto; text-align: center; }
+  .msg { font-size: 15px; color: var(--cinza); margin: 0 0 16px; }
+  .msg b { color: var(--esc); }
+  .grade { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 0 4px 18px; }
+  .grade span { aspect-ratio: 1; border-radius: 50%; border: 2px dashed #c9c2ad; display: flex; align-items: center; justify-content: center; font-size: 20px; color: #b1a98f; font-weight: 700; background: #fff; }
+  .grade span.ok { border: 2px solid #e3a008; background: #fff4d6; }
+  .caixa { background: #fff; border: 1px solid #e8e2d2; border-radius: 14px; padding: 14px; font-size: 15px; }
+  .caixa b { font-size: 18px; }
+  .ganhou { background: #e6f4ea; border-color: #b6dcb6; }
+  .ganhou b { color: var(--verde); font-size: 20px; }
+  .erro { color: var(--verm); font-weight: 600; padding: 30px 6px; }
+  .espera { padding: 30px 6px; font-size: 17px; } .espera small { display: block; color: var(--cinza); font-size: 14px; margin-top: 8px; }
+  .pe { color: var(--cinza); font-size: 13px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<header><b>🍺 Clube de carimbos</b><small id="loja"></small></header>
+<main id="app"><p class="msg">Carimbando…</p></main>
+<script>
+(() => {
+  const Q = new URLSearchParams(location.search);
+  const API = Q.get('api') || 'https://suporte-entrega.onrender.com';
+  const TK = (Q.get('t') || '').toLowerCase();
+  const app = document.getElementById('app');
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // o cartão é um número aleatório deste celular (sem nome, sem telefone)
+  let cartao = '';
+  try { cartao = localStorage.getItem('clube-cartao') || ''; } catch (_) {}
+  if (!/^[a-f0-9]{32}$/.test(cartao)) {
+    const b = new Uint8Array(16); crypto.getRandomValues(b);
+    cartao = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+    try { localStorage.setItem('clube-cartao', cartao); } catch (_) {}
+  }
+  function mostrar(j) {
+    const loja = j.loja || 'a loja';
+    document.getElementById('loja').textContent = loja;
+    const n = j.carimbos || 0;
+    const pos = n ? ((n - 1) % 10) + 1 : 0; // carimbos no cartão atual (10 por cartão)
+    let grade = '';
+    for (let i = 1; i <= 10; i++) grade += i <= pos ? '<span class="ok">⭐</span>' : '<span>' + (i === 5 || i === 10 ? '🎁' : i) + '</span>';
+    const falta = 5 - (pos % 5);
+    const ganhou = j.novo && pos % 5 === 0;
+    const topo = j.novo ? 'Carimbo do pedido <b>' + esc(j.codigo || '') + '</b> guardado!' : 'O pedido <b>' + esc(j.codigo || '') + '</b> já está no seu cartão.';
+    const caixa = ganhou
+      ? '<div class="caixa ganhou"><b>🎉 Você ganhou um presente surpresa!</b><br>Ele vai na sacola do seu próximo pedido da ' + esc(loja) + ' pelo iFood.</div>'
+      : '<div class="caixa">Falta' + (falta > 1 ? 'm' : '') + ' <b>' + falta + ' pedido' + (falta > 1 ? 's' : '') + '</b> para o presente surpresa 🎁</div>';
+    app.innerHTML = '<p class="msg">' + topo + '</p><div class="grade">' + grade + '</div>' + caixa +
+      '<p class="pe">Peça a ' + esc(loja) + ' pelo iFood e escaneie o QR da nota.<br>Os carimbos ficam neste celular.</p>';
+  }
+  // 30/11: o QR só carimba depois que o iFood marca ENTREGUE (o entregador na rua não leva o carimbo). Antes disso a página
+  // espera e tenta de novo só ENQUANTO ESTÁ ABERTA (20 s, até 15 min). Não guarda QR para tentar depois: o entregador
+  // abriria outro QR mais tarde e levaria o carimbo do pedido já entregue. O cliente escaneia de novo (a nota fica com ele).
+  const inicio = Date.now();
+  async function carimbar() {
+    if (!/^[a-f0-9]{32}$/.test(TK)) { app.innerHTML = '<p class="erro">QR não encontrado. Escaneie o QR da nota do pedido.</p>'; return; }
+    try {
+      const r = await fetch(API + '/v1/clube/' + TK + '/carimbar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cartao }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 423) {
+        app.innerHTML = '<div class="espera">📦 Seu carimbo libera assim que o pedido for entregue.<small>Deixe esta página aberta ou escaneie de novo depois.</small></div>';
+        if (Date.now() - inicio < 15 * 60e3) setTimeout(carimbar, 20e3);
+        return;
+      }
+      if (!r.ok) { app.innerHTML = '<p class="erro">' + esc(j.detail || 'Não deu para carimbar agora.') + '</p>'; return; }
+      mostrar(j);
+    } catch (e) {
+      app.innerHTML = '<p class="erro">Sem internet. Tentando de novo…</p>';
+      setTimeout(carimbar, 5000);
+    }
+  }
+  carimbar();
+})();
+</script>
+</body>
+</html>

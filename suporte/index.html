@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Suporte PDV · acesso remoto</title>
+<link rel="icon" href="../img/icone.png">
+<!-- 02/12 (Edson: o AnyDesk bloqueia uso comercial e o site do RustDesk é "muito confuso"): o cliente baixa daqui o
+     "Suporte PDV" (RustDesk 1.5.3 oficial, assinado pela PURSLANE, só renomeado), abre e manda a foto do ID e da senha. -->
+<style>
+  :root { --am: #f2c230; --esc: #1d1b16; --cinza: #6b6452; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 18px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; background: #f6f4ef; color: var(--esc); }
+  header { background: var(--esc); color: #fff; padding: 16px; text-align: center; font-weight: 700; }
+  main { max-width: 560px; margin: 0 auto; padding: 22px 16px 40px; }
+  h1 { font-size: 26px; margin: 0 0 18px; text-align: center; }
+  a.baixar { display: block; background: var(--am); color: var(--esc); text-align: center; font-weight: 800; font-size: 22px;
+    padding: 20px; border-radius: 16px; text-decoration: none; box-shadow: 0 3px 0 #c99d10; }
+  ol { padding-left: 0; list-style: none; counter-reset: p; margin: 26px 0; }
+  ol li { counter-increment: p; display: flex; gap: 12px; align-items: flex-start; margin-bottom: 16px; }
+  ol li::before { content: counter(p); flex: none; width: 34px; height: 34px; border-radius: 50%; background: var(--esc); color: #fff;
+    display: flex; align-items: center; justify-content: center; font-weight: 800; }
+  .nota { color: var(--cinza); font-size: 15px; border-top: 1px solid #e4dccb; padding-top: 14px; }
+</style>
+</head>
+<body>
+<header>PDV Balcão e Delivery · Suporte</header>
+<main>
+  <h1>Acesso para instalar o PDV</h1>
+  <a class="baixar" href="Suporte-PDV.exe" download>⬇ Baixar o Suporte PDV</a>
+  <ol>
+    <li><span><b>Abra</b> o arquivo baixado (não precisa instalar).</span></li>
+    <li><span>Se o Windows perguntar, clique em <b>Mais informações</b> e depois <b>Executar assim mesmo</b>.</span></li>
+    <li><span>Mande para nós uma <b>foto da tela</b> com o <b>ID</b> e a <b>senha</b>.</span></li>
+  </ol>
+  <div class="nota">Só passe o ID e a senha para quem você chamou. Ao terminar, é só fechar o programa.</div>
+</main>
+</body>
+</html>
