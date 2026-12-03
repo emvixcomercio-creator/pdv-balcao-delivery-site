@@ -123,11 +123,34 @@
   .ped { background: #fff; border: 1px solid var(--linha); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; }
   .ped .l1 { display: flex; justify-content: space-between; font-size: 13px; color: var(--cinza); } .ped .it { margin: 6px 0 10px; font-size: 14px; }
   .ped .l2 { display: flex; justify-content: space-between; align-items: center; } .ped .l2 b { font-size: 16px; }
+  /* 03/12 (PDV 0.2.12) DIA DE PROMOÇÃO E OFERTAS EM DESTAQUE (prévia docs/previa-dia-promocao.html, Edson "OTIMO"): faixa
+     vermelha com brilho passando e contador, carrossel "Ofertas do dia" que anda sozinho, selo -X% que pula ao aparecer.
+     Só quando o PDV da loja manda (D.selos / D.promo); loja com PDV antigo continua igual. */
+  .faixaP { position: relative; overflow: hidden; background: linear-gradient(90deg, #d92d20, #f04438 50%, #d92d20); color: #fff; border-radius: 16px; padding: 12px 16px; margin: 12px 0 0; }
+  .faixaP::after { content: ""; position: absolute; top: 0; bottom: 0; width: 60px; left: -80px; background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); transform: skewX(-20deg); animation: fpBrilho 2.8s ease-in-out infinite; }
+  @keyframes fpBrilho { 0% { left: -80px; } 60%, 100% { left: 110%; } }
+  .faixaP .t1 { font-size: 12px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; opacity: .92; }
+  .faixaP .t2 { font-size: 22px; font-weight: 900; line-height: 1.15; display: flex; align-items: center; gap: 8px; }
+  .faixaP .fogo { display: inline-block; animation: fpChama 1.2s ease-in-out infinite; transform-origin: 50% 90%; }
+  @keyframes fpChama { 0%,100% { transform: scale(1) rotate(-3deg); } 50% { transform: scale(1.15) rotate(3deg); } }
+  .faixaP .conta { margin-top: 6px; font-size: 12px; } .faixaP .conta b { background: rgba(0,0,0,.25); border-radius: 6px; padding: 2px 6px; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .selo { position: absolute; top: 6px; left: 6px; z-index: 1; background: #d92d20; color: #fff; font-weight: 900; font-size: 12px; padding: 3px 7px; border-radius: 8px; box-shadow: 0 2px 6px rgba(217,45,32,.35);
+          animation: fpPula .6s cubic-bezier(.3,1.6,.5,1) both, fpPulsa 2.4s ease-in-out 1s infinite; }
+  @keyframes fpPula { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes fpPulsa { 0%,100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+  .card .foto { position: relative; }
+  .comSelo .preco, .comSelo .p { color: #d92d20; }
+  .mini .p .de { text-decoration: line-through; color: #8a8270; font-weight: 400; font-size: 11px; margin-right: 4px; }
+  .secao.oferta { color: #d92d20; }
+  .card.entra { animation: fpEntra .4s ease-out both; } @keyframes fpEntra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .eco { color: var(--verde); font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) { .faixaP::after, .faixaP .fogo, .selo, .card.entra { animation: none !important; } }
   .denovo { border: 0; background: var(--esc); color: #fff; border-radius: 10px; padding: 9px 14px; font: 700 14px inherit; cursor: pointer; }
 </style></head><body>
 <header><div class="faixaTopo"></div><div class="caixa"><div class="topoLoja"><div class="logo" id="logo">🍺</div>
   <h1 id="nome">Carregando…</h1><div class="pills" id="pills"></div></div></div></header>
 <div class="instalar" id="instalar" hidden><div class="caixa"><img src="icone-192.png" alt=""><span id="instalarTexto">Pôr o cardápio na tela inicial do celular</span><button id="instalarBt">Pôr</button><button class="x" id="instalarNao" aria-label="Fechar">✕</button></div></div>
+<div class="caixa"><div class="faixaP" id="faixaP" hidden></div></div>
 <div class="barra-topo"><div class="caixa"><input class="busca" placeholder="Buscar bebida..." id="busca"><div class="chips" id="chips"></div></div></div>
 <main class="caixa" id="lista"><div class="vazio">Carregando o cardápio…</div></main>
 <footer>Pedido feito pelo PDV Balcão e Delivery</footer>
@@ -216,15 +239,41 @@
     for (const k of Object.keys(carr)) if (!pc.has(k)) delete carr[k];
     $('bairrosL').innerHTML = D.bairros.map((b) => `<option value="${esc(b.n)}">`).join('');
     $('raioBox').hidden = !D.raio;
+    faixa();
     if (bairroSalvo) $('fBairro').value = bairroSalvo;
     desenhar();
+  }
+  // 0.2.12: selo -X% (só quando o PDV da loja manda os selos)
+  const selo = (p) => (D && D.selos && p.de > p.p ? `<span class="selo">-${Math.max(1, Math.round((1 - p.p / p.de) * 100))}%</span>` : '');
+  const promoVale = () => !!(D && D.promo && D.promo.pct > 0 && D.promo.ate > Date.now());
+  function faixa() {
+    const ok = promoVale();
+    $('faixaP').hidden = !ok;
+    if (!ok) return;
+    const s = Math.max(0, Math.floor((D.promo.ate - Date.now()) / 1000)), z = (n) => String(n).padStart(2, '0');
+    $('faixaP').innerHTML = `<div class="t1">${esc(D.promo.nome || 'Dia de promoção')}</div><div class="t2"><span class="fogo">🔥</span> ${D.promo.pct}% OFF em tudo</div>`
+      + `<div class="conta">Acaba em <b>${z(s / 3600 | 0)}</b>:<b>${z((s % 3600) / 60 | 0)}</b>:<b>${z(s % 60)}</b></div>`;
+  }
+  setInterval(() => { if (D && D.promo && D.promo.ate) { const antes = !$('faixaP').hidden; faixa(); if (antes && $('faixaP').hidden) carregar(); } }, 1000);
+  // Carrossel das ofertas anda sozinho (1 cartão a cada 3 s; parado enquanto o cliente mexe; volta ao começo no fim).
+  let carTimer = null, carMexeu = 0;
+  function andarOfertas() {
+    clearInterval(carTimer);
+    const el = document.getElementById('ofertas'); if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    ['touchstart', 'pointerdown', 'wheel'].forEach((ev) => el.addEventListener(ev, () => { carMexeu = Date.now(); }, { passive: true }));
+    carTimer = setInterval(() => {
+      if (!document.body.contains(el) || Date.now() - carMexeu < 6000) return;
+      const fim = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+      el.scrollTo({ left: fim ? 0 : el.scrollLeft + 148, behavior: 'smooth' });
+    }, 3000);
   }
   function cartao(p) {
     const n = carr[p.c] || 0;
     const icone = `<div class="ic" style="background:${p.cor}">${p.ic}</div>`;
     const foto = p.i ? `<img src="${esc(p.i)}" loading="lazy" alt="" data-ic="${esc(icone)}">` : icone;
     const acao = !D.aberto ? '' : n ? `<div class="passo"><button data-m="${esc(p.c)}">−</button><span>${n}</span><button data-p="${esc(p.c)}">+</button></div>` : `<button class="add" data-p="${esc(p.c)}">Adicionar</button>`;
-    return `<div class="card"><div class="foto">${foto}</div><div class="info"><div class="nome">${esc(p.n)}</div><div class="preco">${p.de > p.p ? `<span class="de">${r(p.de)}</span>` : ''}${r(p.p)}</div>${acao}</div></div>`;
+    const sl = selo(p);
+    return `<div class="card${sl ? ' comSelo entra' : ''}"><div class="foto">${sl}${foto}</div><div class="info"><div class="nome">${esc(p.n)}</div><div class="preco">${p.de > p.p ? `<span class="de">${r(p.de)}</span>` : ''}${r(p.p)}</div>${acao}</div></div>`;
   }
   function desenhar() {
     if (!D) return;
@@ -238,7 +287,13 @@
     const resumido = cat === 'Todos' && !q;
     // 07/11 (PDV 0.1.7): promoções (preço "de" riscado) primeiro, no alto, quando está em Todos sem busca.
     const promos = resumido ? L.filter((p) => p.de > p.p) : [];
-    if (promos.length) h += `<div class="cat promo">🔥 Promoções</div><div class="grade">${promos.map(cartao).join('')}</div>`;
+    // 0.2.12: com os selos, as promoções viram o carrossel "Ofertas do dia" (no dia de promoção tudo está em promoção: as de maior %
+    // e as mais pedidas primeiro, até 16).
+    if (promos.length && D.selos) {
+      const ordem = new Map((D.mais || []).map((k, i) => [k, i])), pct = (p) => 1 - p.p / p.de;
+      const of = promos.slice().sort((a, b) => (pct(b) - pct(a) > 0.005 ? 1 : pct(a) - pct(b) > 0.005 ? -1 : 0) || (ordem.has(a.c) ? ordem.get(a.c) : 999) - (ordem.has(b.c) ? ordem.get(b.c) : 999) || (b.i ? 1 : 0) - (a.i ? 1 : 0)).slice(0, 16);
+      h += `<div class="secao oferta">🔥 Ofertas do dia <small>arraste →</small></div><div class="carrossel" id="ofertas">${of.map(mini).join('')}</div>`;
+    } else if (promos.length) h += `<div class="cat promo">🔥 Promoções</div><div class="grade">${promos.map(cartao).join('')}</div>`;
     // 0.2.2 cardápio novo: no Início, "Mais pedidos" (os mais vendidos da loja) e as categorias em quadros com foto.
     if (resumido) {
       const pc0 = new Map(D.produtos.map((p) => [p.c, p]));
@@ -246,9 +301,9 @@
       if (mais.length) h += `<div class="secao">Mais pedidos <small>arraste →</small></div><div class="carrossel">${mais.map(mini).join('')}</div>`;
       h += `<div class="secao">Categorias</div><div class="cats">${cats.map((c) => quadro(c, D.produtos.filter((p) => p.cat === c))).join('')}</div>`;
       $('lista').innerHTML = h;
-      $('lista').querySelectorAll('img[data-ic]').forEach((im) => { im.onerror = () => { im.parentNode.innerHTML = im.dataset.ic; }; });
+      $('lista').querySelectorAll('img[data-ic]').forEach((im) => { im.onerror = () => { im.outerHTML = im.dataset.ic; }; });
       $('lista').querySelectorAll('img[data-sem]').forEach((im) => { im.onerror = () => { im.remove(); }; });
-      rodape();
+      rodape(); andarOfertas();
       return;
     }
     for (const c of cats) {
@@ -259,7 +314,7 @@
     }
     if (!L.length) h += '<div class="vazio">Nada encontrado.</div>';
     $('lista').innerHTML = h;
-    $('lista').querySelectorAll('img[data-ic]').forEach((im) => { im.onerror = () => { im.parentNode.innerHTML = im.dataset.ic; }; });
+    $('lista').querySelectorAll('img[data-ic]').forEach((im) => { im.onerror = () => { im.outerHTML = im.dataset.ic; }; });
     rodape();
   }
   // Mini cartão do "Mais pedidos" (foto, nome, preço e +).
@@ -267,7 +322,8 @@
     const n = carr[p.c] || 0, icone = `<div class="ic" style="background:${p.cor}">${p.ic}</div>`;
     const foto = p.i ? `<img src="${esc(p.i)}" loading="lazy" alt="" data-ic="${esc(icone)}">` : icone;
     const bt = !D.aberto ? '' : n ? `<span class="qt" data-p="${esc(p.c)}">${n}</span>` : `<button class="mais" data-p="${esc(p.c)}" aria-label="Adicionar">+</button>`;
-    return `<div class="mini"><div class="f">${foto}${bt}</div><div class="n">${esc(p.n)}</div><div class="p">${r(p.p)}</div></div>`;
+    const sl = selo(p);
+    return `<div class="mini${sl ? ' comSelo' : ''}"><div class="f">${sl}${foto}${bt}</div><div class="n">${esc(p.n)}</div><div class="p">${sl ? `<span class="de">${r(p.de)}</span>` : ''}${r(p.p)}</div></div>`;
   }
   const CORES_CAT = { 'Cervejas': '#c8941c', 'Refrigerantes': '#b8322a', 'Destilados': '#5b3d8a', 'Drinks e ice': '#2e7d6b', 'Gelo e carvão': '#3c6fa8', 'Águas e sucos': '#2f86a6', 'Energéticos': '#2d4f8a', 'Vinhos': '#7a2340', 'Snacks e doces': '#a0662f' };
   // Quadro da categoria: a foto de um produto dela (o com foto que mais vende) e o nome por cima.
@@ -294,7 +350,9 @@
     const b = bairroDaLista(), usaLoc = loc && !loc.fora, taxa = usaLoc ? loc.taxa : b ? b.t : 0, escrito = $('fBairro').value.trim();
     $('bairroMsg').innerHTML = usaLoc || !escrito || b || !D.bairros.length ? '' : '<div class="aviso" style="margin-top:6px">A loja confirma a taxa de entrega desse bairro.</div>';
     $('itens').innerHTML = Object.entries(carr).map(([c, k]) => `<div class="linha"><span>${k}× ${esc(pc.get(c).n)}</span><span>${r(pc.get(c).p * k)}</span></div>`).join('');
-    $('resumo').innerHTML = `<div class="linha tot" style="font-weight:400"><span>Produtos</span><span>${r(sub)}</span></div>`
+    const eco = D.selos ? Object.entries(carr).reduce((a, [c, k]) => a + Math.max(0, (pc.get(c).de || 0) - pc.get(c).p) * k, 0) : 0;
+    $('resumo').innerHTML = (eco > 0 ? `<div class="linha eco"><span>🎉 Você economizou</span><span>${r(eco)}</span></div>` : '')
+      + `<div class="linha tot" style="font-weight:400"><span>Produtos</span><span>${r(sub)}</span></div>`
       + `<div class="linha"><span>Entrega${usaLoc ? ' (' + kmTxt(loc.km) + ' km)' : ''}</span><span>${usaLoc || b ? r(taxa) : loc && loc.fora ? 'fora da área' : escrito ? 'a loja confirma' : D.raio ? 'digite o endereço' : 'digite o bairro'}</span></div><div class="linha tot"><span>Total</span><span>${r(sub + taxa)}</span></div>`
       + (D.minimo && sub < D.minimo ? `<div class="erro">Pedido mínimo: ${r(D.minimo)} em produtos.</div>` : '');
   }
