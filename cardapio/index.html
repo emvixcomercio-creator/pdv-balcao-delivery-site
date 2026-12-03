@@ -291,7 +291,12 @@
     // e as mais pedidas primeiro, até 16).
     if (promos.length && D.selos) {
       const ordem = new Map((D.mais || []).map((k, i) => [k, i])), pct = (p) => 1 - p.p / p.de;
-      const of = promos.slice().sort((a, b) => (pct(b) - pct(a) > 0.005 ? 1 : pct(a) - pct(b) > 0.005 ? -1 : 0) || (ordem.has(a.c) ? ordem.get(a.c) : 999) - (ordem.has(b.c) ? ordem.get(b.c) : 999) || (b.i ? 1 : 0) - (a.i ? 1 : 0)).slice(0, 16);
+      // 03/12 (Edson "PODE DEIXAR"): no dia de promoção as Ofertas repetiam os "Mais pedidos": tira os que já estão lá
+      // (os 12 primeiros que existem). Se sobrar nada, mostra as promoções como antes.
+      const pcM = new Map(D.produtos.map((p) => [p.c, p]));
+      const naMais = new Set((D.mais || []).filter((c) => pcM.has(c)).slice(0, 12));
+      const semMais = promos.filter((p) => !naMais.has(p.c));
+      const of = (semMais.length ? semMais : promos).slice().sort((a, b) => (pct(b) - pct(a) > 0.005 ? 1 : pct(a) - pct(b) > 0.005 ? -1 : 0) || (ordem.has(a.c) ? ordem.get(a.c) : 999) - (ordem.has(b.c) ? ordem.get(b.c) : 999) || (b.i ? 1 : 0) - (a.i ? 1 : 0)).slice(0, 16);
       h += `<div class="secao oferta">🔥 Ofertas do dia <small>arraste →</small></div><div class="carrossel" id="ofertas">${of.map(mini).join('')}</div>`;
     } else if (promos.length) h += `<div class="cat promo">🔥 Promoções</div><div class="grade">${promos.map(cartao).join('')}</div>`;
     // 0.2.2 cardápio novo: no Início, "Mais pedidos" (os mais vendidos da loja) e as categorias em quadros com foto.
