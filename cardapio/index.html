@@ -203,7 +203,11 @@
   // 14/11 (Edson, cardápio da Emvix: "Cervejas mostra uma Coca-Cola"): a lista vale na ordem, e Cervejas vinha antes; "original"
   // e "antarctica" punham Coca-Cola Original e Guaraná Antarctica em Cervejas, "drink" punha Red Bull Energy Drink em Drinks.
   // Agora os tipos com nome de marca de cerveja no meio (energético, refrigerante, água, drink, destilado, vinho) vêm antes.
-  const TIPOS = [['Snacks e doces', '🍫', '#f4ece2', /chocolate|\bbala|halls|chiclete|salgadinho|doritos|ruffles|elma chips|batata|chips|amendoim|biscoito|bolacha|oreo|club social|wafer|bombom|trident|mentos/],
+  // 05/12 (Russão: "COMBO BLACK LABEL (06 REDBULL + 06 GELO...)" caía em Gelo e carvão pelo "gelo" do nome; Edson: "uma aba
+  // combos ficaria legal"): produto com o nome COMEÇANDO por "combo" vai para Combos ("Mansão Maromba ... Combo do Tigrinho" da CT é bebida) antes de qualquer outra regra. Tabacaria (Edson 05/12): as palavras de fumo do PDV + isqueiro, carlton, kent.
+  const TIPOS = [['Combos', '🎁', '#fff1d6', /^\s*combo/],
+    ['Tabacaria', '🚬', '#ece7e1', /cigarr|marlboro|lucky strike|dunhill|carlton|derby|rothmans|winston|hollywood|\bkent\b|camel\b|palheiro|fumo|tabaco|\bseda\b|essencia|narguil|piteira|charuto|cigarrilha|\bvape\b|\bpod\b|isqueiro/],
+    ['Snacks e doces', '🍫', '#f4ece2', /chocolate|\bbala|halls|chiclete|salgadinho|doritos|ruffles|elma chips|batata|chips|amendoim|biscoito|bolacha|oreo|club social|wafer|bombom|trident|mentos/],
     ['Energéticos', '⚡', '#e2ecf6', /energ|red bull|monster|fusion|\btnt\b/],
     ['Refrigerantes', '🥤', '#fbe3e3', /refri|coca|guaran|pepsi|fanta|sprite|sukita|soda|tonica|h2oh|schweppes|kuat/],
     ['Águas e sucos', '💧', '#e3f1fb', /^agua(?!rdente)|\bagua\b|suco|del valle|\bcha\b|mate|isoton|gatorade|powerade/],
@@ -330,7 +334,7 @@
     const sl = selo(p);
     return `<div class="mini${sl ? ' comSelo' : ''}"><div class="f">${sl}${foto}${bt}</div><div class="n">${esc(p.n)}</div><div class="p">${sl ? `<span class="de">${r(p.de)}</span>` : ''}${r(p.p)}</div></div>`;
   }
-  const CORES_CAT = { 'Cervejas': '#c8941c', 'Refrigerantes': '#b8322a', 'Destilados': '#5b3d8a', 'Drinks e ice': '#2e7d6b', 'Gelo e carvão': '#3c6fa8', 'Águas e sucos': '#2f86a6', 'Energéticos': '#2d4f8a', 'Vinhos': '#7a2340', 'Snacks e doces': '#a0662f' };
+  const CORES_CAT = { 'Combos': '#d9822b', 'Tabacaria': '#6d5a4a', 'Cervejas': '#c8941c', 'Refrigerantes': '#b8322a', 'Destilados': '#5b3d8a', 'Drinks e ice': '#2e7d6b', 'Gelo e carvão': '#3c6fa8', 'Águas e sucos': '#2f86a6', 'Energéticos': '#2d4f8a', 'Vinhos': '#7a2340', 'Snacks e doces': '#a0662f' };
   // Quadro da categoria: a foto de um produto dela (o com foto que mais vende) e o nome por cima.
   function quadro(c, l) {
     const ordem = new Map((D.mais || []).map((k, i) => [k, i]));
