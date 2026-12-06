@@ -144,6 +144,10 @@
   .secao.oferta { color: #d92d20; }
   .card.entra { animation: fpEntra .4s ease-out both; } @keyframes fpEntra { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
   .eco { color: var(--verde); font-weight: 700; }
+  /* 05/12 CUPOM (Russão: o site deles dá o código; só aparece em loja com cupom ligado) */
+  .cupomL { display: flex; gap: 8px; } .cupomL input { flex: 1; text-transform: uppercase; }
+  .cupomL button { border: 0; background: var(--esc); color: #fff; border-radius: 12px; padding: 0 16px; font: inherit; font-weight: 700; }
+  #cupomMsg { font-size: 14px; margin-top: 6px; } #cupomMsg.cOk { color: var(--verde); font-weight: 700; } #cupomMsg.cNao { color: #c0392b; }
   @media (prefers-reduced-motion: reduce) { .faixaP::after, .faixaP .fogo, .selo, .card.entra { animation: none !important; } }
   .denovo { border: 0; background: var(--esc); color: #fff; border-radius: 10px; padding: 9px 14px; font: 700 14px inherit; cursor: pointer; }
 </style></head><body>
@@ -178,6 +182,7 @@
     <div class="pags" id="pags"><div class="pag on" data-p="pix">Pix</div><div class="pag" data-p="cartao">Cartão</div><div class="pag" data-p="dinheiro">Dinheiro</div></div>
     <div id="trocoBox" style="display:none"><label>Troco para quanto? (deixe vazio se não precisar)</label><input id="fTroco" inputmode="decimal" placeholder="Ex.: 100"></div>
     <label>Observação</label><input id="fObs" placeholder="Ex.: bem gelada">
+    <div id="cupomBox" hidden><label>Tem cupom?</label><div class="cupomL"><input id="fCupom" placeholder="Código do cupom" autocomplete="off"><button type="button" id="bCupom">Aplicar</button></div><div id="cupomMsg"></div></div>
     <div id="resumo"></div>
     <div class="erro" id="erro"></div>
   </div>
@@ -217,7 +222,7 @@
     ['Cervejas', '🍺', '#fdf0d2', /cerveja|chopp|heineken|brahma|skol|spaten|stella|original|amstel|budweiser|corona|antarctica|itaipava|eisenbahn|imperio|beck|devassa|petra|bohemia/],
     ['Gelo e carvão', '🧊', '#eaf4fb', /gelo|carvao/]];
   const tipoDe = (p) => { const n = semAc(p.n); return TIPOS.find((t) => t[3].test(n)) || ['Outros', '🛒', '#f1ede2']; };
-  let D = null, cat = 'Todos', pag = 'pix', bairroSalvo = '';
+  let D = null, cat = 'Todos', pag = 'pix', bairroSalvo = '', cupom = null; // cupom: { c, pct } conferido pelo servidor
   let carr = {}; try { carr = JSON.parse(localStorage.getItem('carr-' + SLUG) || '{}'); } catch (_) {}
   const guardar = () => { try { localStorage.setItem('carr-' + SLUG, JSON.stringify(carr)); } catch (_) {} };
 
@@ -233,6 +238,7 @@
     try { localStorage.setItem('ultimaLoja', SLUG); } catch (_) {}
     if ($('tituloApp')) $('tituloApp').setAttribute('content', D.nome.slice(0, 30));
     oferecerInstalar();
+    $('cupomBox').hidden = !D.cupom; // 05/12: só loja com cupom ligado (e PDV que lança o desconto)
     $('nome').textContent = D.nome;
     $('logo').textContent = (D.nome.trim()[0] || '🍺').toUpperCase();
     if (D.logo) { const im = new Image(); im.alt = ''; im.onload = () => { $('logo').textContent = ''; $('logo').appendChild(im); }; im.src = D.logo; }
@@ -362,7 +368,8 @@
     const eco = D.selos ? Object.entries(carr).reduce((a, [c, k]) => a + Math.max(0, (pc.get(c).de || 0) - pc.get(c).p) * k, 0) : 0;
     $('resumo').innerHTML = (eco > 0 ? `<div class="linha eco"><span>🎉 Você economizou</span><span>${r(eco)}</span></div>` : '')
       + `<div class="linha tot" style="font-weight:400"><span>Produtos</span><span>${r(sub)}</span></div>`
-      + `<div class="linha"><span>Entrega${usaLoc ? ' (' + kmTxt(loc.km) + ' km)' : ''}</span><span>${usaLoc || b ? r(taxa) : loc && loc.fora ? 'fora da área' : escrito ? 'a loja confirma' : D.raio ? 'digite o endereço' : 'digite o bairro'}</span></div><div class="linha tot"><span>Total</span><span>${r(sub + taxa)}</span></div>`
+      + (cupom ? `<div class="linha eco"><span>🎟️ Cupom ${esc(cupom.c)} (${cupom.pct}%)</span><span>-${r(Math.round(sub * cupom.pct / 100))}</span></div>` : '')
+      + `<div class="linha"><span>Entrega${usaLoc ? ' (' + kmTxt(loc.km) + ' km)' : ''}</span><span>${usaLoc || b ? r(taxa) : loc && loc.fora ? 'fora da área' : escrito ? 'a loja confirma' : D.raio ? 'digite o endereço' : 'digite o bairro'}</span></div><div class="linha tot"><span>Total</span><span>${r(sub - (cupom ? Math.round(sub * cupom.pct / 100) : 0) + taxa)}</span></div>`
       + (D.minimo && sub < D.minimo ? `<div class="erro">Pedido mínimo: ${r(D.minimo)} em produtos.</div>` : '');
   }
   function ir(t) {
@@ -373,7 +380,7 @@
   async function enviar() {
     const troco = Math.round(parseFloat(($('fTroco').value || '0').replace(',', '.')) * 100) || 0;
     const corpo = { nome: $('fNome').value, telefone: $('fTel').value, endereco: $('fEnd').value, referencia: $('fRef').value, bairro: (bairroDaLista() || {}).n || $('fBairro').value.trim(),
-      pagamento: pag, troco: pag === 'dinheiro' ? troco : 0, obs: $('fObs').value, itens: Object.entries(carr).map(([c, q]) => ({ c, q })) };
+      pagamento: pag, troco: pag === 'dinheiro' ? troco : 0, obs: $('fObs').value, itens: Object.entries(carr).map(([c, q]) => ({ c, q })), ...(cupom ? { cupom: cupom.c } : {}) };
     if (loc && !loc.fora) { corpo.lat = loc.lat; corpo.lon = loc.lon; }
     else if (loc && loc.fora && !corpo.bairro) { $('erro').textContent = 'Fora da área de entrega.'; return; }
     else if (!corpo.bairro) { $('erro').textContent = 'Escreva o bairro.'; return; }
@@ -403,6 +410,22 @@
   $('nPedidos').onclick = () => ir('meus');
   $('nCarr').onclick = () => { if (Object.keys(carr).length) ir('carrinho'); else { ir(''); $('nCarr').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.15)' }, { transform: 'scale(1)' }], 300); } };
   $('fBairro').oninput = resumo;
+  // 05/12 CUPOM: o servidor confere o código e o dia; o pedido confere de novo (e calcula o desconto ele mesmo).
+  async function aplicarCupom() {
+    const c = $('fCupom').value.replace(/\s+/g, '').toUpperCase(), m = $('cupomMsg');
+    cupom = null; m.className = ''; m.textContent = '';
+    if (!c) { resumo(); return; }
+    $('bCupom').disabled = true;
+    try {
+      const j = await (await fetch(API + '/v1/cardapio/' + SLUG + '/cupom?c=' + encodeURIComponent(c))).json();
+      if (j.ok) { cupom = { c: j.c, pct: j.pct }; m.className = 'cOk'; m.textContent = `✓ Cupom aplicado: ${j.pct}% de desconto nos produtos`; }
+      else { m.className = 'cNao'; m.textContent = j.erro || j.detail || 'Cupom não aceito.'; }
+    } catch (_) { m.className = 'cNao'; m.textContent = 'Sem internet? Tente de novo.'; }
+    $('bCupom').disabled = false; resumo();
+  }
+  $('bCupom').onclick = aplicarCupom;
+  $('fCupom').onkeydown = (e) => { if (e.key === 'Enter') aplicarCupom(); };
+  $('fCupom').oninput = () => { if (cupom) { cupom = null; $('cupomMsg').textContent = ''; resumo(); } };
   $('bEnviar').onclick = enviar;
   $('pags').onclick = (e) => { const p = e.target.dataset.p; if (!p) return; pag = p; document.querySelectorAll('.pag').forEach((x) => x.classList.toggle('on', x.dataset.p === p)); $('trocoBox').style.display = p === 'dinheiro' ? '' : 'none'; };
   try { const c = JSON.parse(localStorage.getItem('cli-' + SLUG) || 'null'); if (c) { $('fNome').value = c.n; $('fTel').value = c.t; $('fEnd').value = c.e; $('fRef').value = c.r || ''; bairroSalvo = c.b; } } catch (_) {}
