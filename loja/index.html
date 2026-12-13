@@ -121,6 +121,12 @@
         <div class="mini"><small>No mês</small><b id="mesTotal">R$ 0</b></div>
       </div>
     </div>
+    <!-- 11/12 código para autorizar no caixa (autorização do administrador; o PDV manda o segredo no resumo) -->
+    <div class="card" id="cardAut" hidden><h2>Código para autorizar no caixa</h2>
+      <div class="grande" id="autCod" style="letter-spacing:.12em;text-align:center">··· ···</div>
+      <div class="barra" style="margin-top:8px"><i id="autBarra" style="background:var(--ok);width:100%"></i></div>
+      <div class="sub" id="autSub" style="text-align:center">muda a cada 3 min · vale uma vez</div>
+      <div id="autHoje" style="margin-top:10px"></div></div>
     <div class="card" id="cardLucro" hidden><h2>Lucro do mês até agora</h2><div class="grande" id="lucroValor">R$ 0</div><div class="sub" id="lucroSub"></div></div>
     <div class="card"><h2>Por canal hoje</h2><div class="barra" id="barra"></div><div id="canais"></div></div>
     <div class="card"><h2>Agora</h2><div id="agora"></div></div>
@@ -191,6 +197,24 @@
     const p = Math.round(((agora - antes) / antes) * 100);
     return `<span class="var ${p >= 0 ? 'sobe' : 'desce'}">${p >= 0 ? '▲' : '▼'} ${Math.abs(p)}%</span><span>${texto} (${reais(antes)})</span>`;
   }
+  // 11/12 código para autorizar no caixa: TOTP (RFC 6238, HMAC-SHA1, 6 números) a cada autPasso segundos.
+  let autS = null, autPasso = 180, autUlt = '';
+  async function totp(hex, n) {
+    const k = new Uint8Array(hex.match(/../g).map((h) => parseInt(h, 16)));
+    const key = await crypto.subtle.importKey('raw', k, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
+    const b = new ArrayBuffer(8), v = new DataView(b); v.setUint32(0, Math.floor(n / 4294967296)); v.setUint32(4, n >>> 0);
+    const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, b)), o = h[h.length - 1] & 15;
+    const x = ((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+    return String(x % 1000000).padStart(6, '0');
+  }
+  async function autTick() {
+    if (!autS) return;
+    const seg = Date.now() / 1000, n = Math.floor(seg / autPasso), resta = autPasso - (seg % autPasso);
+    try { const c = await totp(autS, n); if (c !== autUlt) { autUlt = c; $('autCod').textContent = c.slice(0, 3) + ' ' + c.slice(3); } } catch (_) { $('autCod').textContent = 'erro'; }
+    $('autBarra').style.width = (resta / autPasso) * 100 + '%';
+    $('autSub').textContent = 'muda em ' + (resta >= 60 ? Math.ceil(resta / 60) + ' min' : Math.ceil(resta) + ' s') + ' · vale uma vez';
+  }
+  setInterval(autTick, 1000);
   function desenhar(r) {
     const d = r.dados;
     $('nomeLoja').textContent = r.loja || (d && d.loja) || 'Minha loja';
@@ -234,6 +258,15 @@
     $('suporte').innerHTML = s ? `<div class="linha"><span class="nm">Telefones enviados aos motoboys</span><span class="v">${s.certos || 0}</span></div>
       <div class="linha"><span class="nm">Não achados ou com falha</span><span class="v">${(s.falhas || 0) + (s.nome || 0) + (s.numero || 0)}</span></div>
       <div class="linha"><span class="nm">Situação</span><span class="v">${s.cor === 'vermelho' ? 'parado' : s.cor === 'amarelo' ? 'atenção' : s.cor ? 'funcionando' : '—'}</span></div>` : '<div class="nota">O Suporte não está ligado nesta loja.</div>';
+    // 11/12 código do administrador (TOTP, o mesmo que o PDV calcula).
+    const au = d.autoriza;
+    $('cardAut').hidden = !au;
+    autS = au ? au.s : null; autPasso = (au && au.passo) || 180;
+    if (au) {
+      const MOT = { desconto: 'desconto', acrescimo: 'acréscimo', preco: 'preço' };
+      $('autHoje').innerHTML = (au.hoje || []).length ? '<div class="sub"><b>Autorizados hoje</b></div>' + au.hoje.map((x) => `<div class="linha"><span class="nm">${hora(new Date(x.t).toISOString())} · ${esc(x.venda)} · ${esc(x.detalhe || (x.motivos || []).map((k) => MOT[k] || k).join(', '))}</span><span class="v">${esc(x.quem || '')}</span></div>`).join('') : '';
+      autTick();
+    }
     ultimo = d; desenharPedidos(); desenharPeriodo(); desenharDia();
     mostrar('resumo');
   }
