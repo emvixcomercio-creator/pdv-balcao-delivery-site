@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Treinamento · PDV Balcão e Delivery</title>
+<link rel="icon" href="../img/icone.png">
+<!-- 15/12 (Edson): curso do PDV, 1 vídeo por módulo. O PDV abre esta página (botão Treinamento) e o "?" de cada tela
+     abre direto o vídeo daquela parte: /treinamento/#balcao, #pedidos etc. Os vídeos ficam só aqui, não no PDV. -->
+<style>
+  :root { --am: #f2c230; --esc: #1d1b16; --cinza: #6b6452; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; background: #f6f4ef; color: var(--esc); }
+  header { background: var(--esc); color: #fff; padding: 14px 16px; display: flex; align-items: center; gap: 12px; }
+  header img { width: 34px; height: 34px; border-radius: 8px; }
+  header a { color: #fff; text-decoration: none; font-weight: 700; }
+  main { max-width: 1100px; margin: 0 auto; padding: 22px 16px 50px; }
+  h1 { font-size: 28px; margin: 0 0 4px; }
+  .sub { color: var(--cinza); margin: 0 0 20px; }
+  #tocando { display: none; background: #fff; border-radius: 16px; padding: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.08); margin-bottom: 26px; }
+  #tocando.on { display: block; }
+  video { width: 100%; aspect-ratio: 16/9; background: #1c1c1e; border-radius: 10px; display: block; }
+  .barra { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .barra h2 { font-size: 21px; margin: 0; flex: 1; }
+  .bt { border: 2px solid var(--esc); background: #fff; border-radius: 10px; padding: 8px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+  .bt.am { background: var(--am); border-color: var(--am); }
+  .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+  .card { background: #fff; border-radius: 14px; overflow: hidden; text-decoration: none; color: inherit; box-shadow: 0 2px 8px rgba(0,0,0,.06);
+    border: 3px solid transparent; transition: transform .1s; }
+  .card:hover { transform: translateY(-2px); border-color: var(--am); }
+  .card.atual { border-color: var(--esc); }
+  .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
+  .card div { padding: 10px 12px; display: flex; gap: 10px; align-items: center; }
+  .card b { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--am); display: grid; place-items: center; }
+  .card span { font-weight: 700; }
+  .card small { margin-left: auto; color: var(--cinza); }
+  h1.ext { margin-top: 40px; }
+  .nota { margin-top: 30px; color: var(--cinza); font-size: 15px; text-align: center; }
+  .nota a { color: var(--esc); font-weight: 700; }
+</style>
+</head>
+<body>
+<header><img src="../img/icone.png" alt=""><a href="../">PDV Balcão e Delivery</a></header>
+<main>
+  <h1>Treinamento</h1>
+  <p class="sub">Um vídeo para cada parte do PDV. Clique e assista.</p>
+
+  <section id="tocando">
+    <video id="video" controls playsinline preload="metadata"></video>
+    <div class="barra">
+      <h2 id="nome"></h2>
+      <button class="bt" id="voltar">⬆ Ver todos</button>
+      <button class="bt am" id="proximo">Próximo vídeo ▶</button>
+    </div>
+  </section>
+
+  <div class="grade" id="grade"></div>
+
+  <h1 class="ext">Extensões</h1>
+  <p class="sub">Funcionam no Google Chrome, junto com o Zé e o iFood.</p>
+  <div class="grade" id="grade2"></div>
+
+  <p class="nota">Ficou com dúvida? <a href="https://wa.me/5521951113469" target="_blank" rel="noopener">Fale com o suporte no WhatsApp</a>.</p>
+</main>
+<script>
+const VIDEOS = [
+  ['instalacao', 'Instalando o PDV', '2:11'],
+  ['painel', 'Painel geral', '2:50'],
+  ['balcao', 'Balcão', '3:38'],
+  ['pedidos', 'Pedidos', '3:41'],
+  ['estoque', 'Estoque único', '2:32'],
+  ['entregas', 'Entregas e motoboys', '3:25'],
+  ['fechamento-ze', 'Fechamento do Zé', '3:20'],
+  ['fechamento-dia', 'Fechamento do dia', '2:35'],
+  ['financeiro', 'Financeiro', '4:10'],
+  ['relatorios', 'Relatórios', '2:40'],
+  ['nota-fiscal', 'Nota fiscal', '3:20'],
+  ['cardapio', 'Cardápio digital', '4:00'],
+];
+const EXT = [
+  ['suporte-entrega', 'Suporte Entrega', '2:51'],
+  ['assistente-separador', 'Assistente do Separador', '2:56'],
+];
+const TODOS = [...VIDEOS, ...EXT];
+const $ = (id) => document.getElementById(id);
+const card = ([id, nome, dur], marca) =>
+  `<a class="card" href="#${id}" data-id="${id}"><img src="v/${id}.jpg" alt="" loading="lazy"><div><b>${marca}</b><span>${nome}</span><small>${dur}</small></div></a>`;
+$('grade').innerHTML = VIDEOS.map((v, i) => card(v, i)).join('');
+$('grade2').innerHTML = EXT.map((v) => card(v, '🧩')).join('');
+
+function abrir(id, tocar) {
+  const i = TODOS.findIndex((v) => v[0] === id), ext = i >= VIDEOS.length;
+  document.querySelectorAll('.card').forEach((c) => c.classList.toggle('atual', c.dataset.id === id));
+  if (i < 0) { $('tocando').classList.remove('on'); $('video').pause(); return; }
+  const [, nome] = TODOS[i];
+  $('video').src = `v/${id}.mp4`; $('video').poster = `v/${id}.jpg`;
+  $('nome').textContent = ext ? nome : `${i} · ${nome}`;
+  $('proximo').style.display = !ext && i < VIDEOS.length - 1 ? '' : 'none';
+  $('tocando').classList.add('on');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (tocar) $('video').play().catch(() => {});
+}
+const doEndereco = (tocar) => abrir(decodeURIComponent(location.hash.slice(1)), tocar);
+window.addEventListener('hashchange', () => doEndereco(true));
+$('proximo').onclick = () => { const i = VIDEOS.findIndex((v) => '#' + v[0] === location.hash); if (VIDEOS[i + 1]) location.hash = VIDEOS[i + 1][0]; };
+$('voltar').onclick = () => { history.replaceState(null, '', location.pathname); abrir(''); };
+$('video').addEventListener('ended', () => $('proximo').focus());
+doEndereco(false);
+</script>
+</body>
+</html>
