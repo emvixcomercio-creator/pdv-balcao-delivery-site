@@ -75,8 +75,21 @@
       dados = j; nomeLoja = j.loja || '';
       juntarEnviadas();
       document.getElementById('loja').textContent = nomeLoja;
-      if (!naTela()) lista();
+      if (!naTela() && !doQr()) lista();
     } catch (e) { if (!naTela()) app.innerHTML = '<div class="vazio">' + esc(e.message === 'Failed to fetch' ? 'Sem internet. Tentando de novo…' : e.message) + '</div>'; }
+  }
+  // 28/11 (Edson): QR da nota do iFood (?p=<pedido>): mostra um botão só para fotografar aquele pedido (o celular só abre a
+  // câmera com um toque). Uma vez por abertura da página; "Ver todos" volta para a lista.
+  const PED = (Q.get('p') || '').replace(/[^\w-]/g, ''); let pedUsado = false;
+  function doQr() {
+    if (!PED || pedUsado) return false;
+    const p = (dados.pedidos || []).find((x) => x.id === PED || String(x.codigo) === PED);
+    if (!p) return false;
+    pedUsado = true;
+    app.innerHTML = '<div class="etapa"><button class="grande" id="qrFoto">📷 Tirar foto do pedido #' + esc(p.codigo) + '</button><button class="grande cinza" id="qrTodos">Ver todos os pedidos</button></div>';
+    document.getElementById('qrFoto').onclick = () => abrir(p.id);
+    document.getElementById('qrTodos').onclick = () => lista();
+    return true;
   }
   const naTela = () => !!document.querySelector('.etapa'); // tela da foto aberta (enviando ou erro)
   // 22/11 18h (Kamila #8090: a foto sumiu): a lista se atualiza a cada 15 s e zerava o pedido escolhido enquanto a câmera

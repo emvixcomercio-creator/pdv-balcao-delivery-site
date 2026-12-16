@@ -127,6 +127,8 @@
       <div class="barra" style="margin-top:8px"><i id="autBarra" style="background:var(--ok);width:100%"></i></div>
       <div class="sub" id="autSub" style="text-align:center">muda a cada 3 min · vale uma vez</div>
       <div id="autHoje" style="margin-top:10px"></div></div>
+    <!-- 14/12 Fechamento do dia (loja ligada no admin): o mesmo da tela do PDV, para o dono conferir de fora. -->
+    <div class="card" id="cardFech" hidden><h2>Fechamento do dia</h2><div id="fech"></div></div>
     <div class="card" id="cardLucro" hidden><h2>Lucro do mês até agora</h2><div class="grande" id="lucroValor">R$ 0</div><div class="sub" id="lucroSub"></div></div>
     <div class="card"><h2>Por canal hoje</h2><div class="barra" id="barra"></div><div id="canais"></div></div>
     <div class="card"><h2>Agora</h2><div id="agora"></div></div>
@@ -267,8 +269,40 @@
       $('autHoje').innerHTML = (au.hoje || []).length ? '<div class="sub"><b>Autorizados hoje</b></div>' + au.hoje.map((x) => `<div class="linha"><span class="nm">${hora(new Date(x.t).toISOString())} · ${esc(x.venda)} · ${esc(x.detalhe || (x.motivos || []).map((k) => MOT[k] || k).join(', '))}</span><span class="v">${esc(x.quem || '')}</span></div>`).join('') : '';
       autTick();
     }
+    desenharFech(d.fechamentoDia);
     ultimo = d; desenharPedidos(); desenharPeriodo(); desenharDia();
     mostrar('resumo');
+  }
+  // 14/12 FECHAMENTO DO DIA: gaveta de cada computador (esperado, contado, diferença), formas e sangrias com motivo.
+  function desenharFech(f) {
+    $('cardFech').hidden = !f;
+    if (!f) return;
+    const pcs = f.pcs || [], A = f.apps || {};
+    const nomePc = (p, i) => (p.papel === 'caixa' ? 'Caixa do balcão' : i === 0 ? 'Principal' : 'Outro computador') + (p.nome ? ' · ' + p.nome : '');
+    const bal = pcs.reduce((s, p) => s + ((p.r && p.r.total) || 0), 0);
+    const apps = ((A.ze && A.ze.total) || 0) + ((A.ifood && A.ifood.total) || 0) + ((A.n99 && A.n99.total) || 0);
+    const duas = (n, v, cor) => `<div style="padding:9px 0;border-top:1px solid var(--line)"><div style="font-size:15px">${n}</div><div style="font-size:14px;font-weight:700;margin-top:2px${cor ? ';color:' + cor : ''}">${v}</div></div>`;
+    const linha = (n, v, cor) => `<div class="linha"><span class="nm">${n}</span><span class="v"${cor ? ` style="color:${cor}"` : ''}>${v}</span></div>`;
+    let h = linha('<b>Total do dia</b>', '<b>' + reais(bal + apps, true) + '</b>') + linha('Balcão' + (pcs.length > 1 ? ` (${pcs.length} computadores)` : ''), reais(bal, true));
+    if (A.ze && A.ze.pedidos) h += linha('Zé', reais(A.ze.total, true));
+    if (A.ifood && A.ifood.pedidos) h += linha('iFood', reais(A.ifood.total, true));
+    if (A.n99 && A.n99.pedidos) h += linha('99Food', reais(A.n99.total, true));
+    h += '<div class="sub" style="margin-top:12px"><b>Dinheiro na gaveta</b></div>';
+    let cx = 0;
+    pcs.forEach((p, i) => ((p.r && p.r.caixas) || []).forEach((c) => {
+      cx++;
+      const quem = [c.abriu, c.fechou].filter(Boolean).filter((x, j, a) => a.indexOf(x) === j).join(' / ');
+      const v = c.fechado == null ? 'aberto · esperado ' + reais(c.esperado, true)
+        : `contado ${reais(c.contado, true)} · ${c.diferenca === 0 ? '✅ certo' : '⚠ ' + (c.diferenca > 0 ? 'sobrou ' : 'faltou ') + reais(Math.abs(c.diferenca), true)}`;
+      h += duas(esc(nomePc(p, i)) + (quem ? ` <small style="color:var(--muted)">${esc(quem)}</small>` : ''), v, c.fechado != null && c.diferenca < 0 ? 'var(--bad)' : '');
+    }));
+    if (!cx) h += '<div class="nota">Nenhum caixa aberto hoje.</div>';
+    const F = { dinheiro: 'Dinheiro', pix: 'PIX', debito: 'Débito', credito: 'Crédito', fiado: 'Fiado' };
+    const fs = Object.keys(F).map((k) => [F[k], pcs.reduce((s, p) => s + (((p.r || {}).porForma || {})[k] || 0), 0)]).filter(([, v]) => v);
+    if (fs.length) h += '<div class="sub" style="margin-top:12px"><b>Balcão por forma</b></div>' + fs.map(([n, v]) => linha(n, reais(v, true))).join('');
+    const mv = pcs.flatMap((p, i) => ((p.r && p.r.movs) || []).map((m) => ({ ...m, pc: nomePc(p, i) }))).filter((m) => m.tipo === 'sangria').sort((a, b) => a.t - b.t);
+    if (mv.length) h += '<div class="sub" style="margin-top:12px"><b>Sangrias</b></div>' + mv.map((m) => duas(`${hora(new Date(m.t).toISOString())} ${esc(m.motivo || 'Sangria')}${m.obs ? ` <small style="color:var(--muted)">(${esc(m.obs)})</small>` : ''}${m.quem ? ` <small style="color:var(--muted)">${esc(m.quem)}</small>` : ''}`, '−' + reais(m.valor, true))).join('');
+    $('fech').innerHTML = h;
   }
   // 0.0.99 PEDIDOS AO VIVO (sem dados de cliente) e VENDAS POR PERÍODO (dias fechados guardados pelo PDV + hoje).
   let ultimo = null, pedF = 'and', per = 'hoje', diaSel = '';
